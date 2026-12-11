@@ -48,14 +48,16 @@ object Update {
     )
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     data class Info(
         val versionCode: Int,
         val versionName: String,
         val apk: String,
+        val mirrors: List<String>,
         val size: Long,
         val notes: String,
     )
@@ -93,10 +95,17 @@ object Update {
                         String(android.util.Base64.decode(b64, android.util.Base64.DEFAULT), Charsets.UTF_8)
                     } else body
                     val o = JSONObject(json)
+                    val mirrors = buildList {
+                        val arr = o.optJSONArray("mirrors")
+                        if (arr != null) for (i in 0 until arr.length()) {
+                            arr.optString(i).takeIf { it.isNotBlank() }?.let { add(it) }
+                        }
+                    }
                     Info(
                         versionCode = o.optInt("versionCode"),
                         versionName = o.optString("versionName"),
                         apk = o.optString("apk"),
+                        mirrors = mirrors,
                         size = o.optLong("size"),
                         notes = o.optString("notes"),
                     )
@@ -108,39 +117,50 @@ object Update {
         Result.failure(lastError ?: IllegalStateException("检查更新失败"))
     }
 
-    /** 下载到 cacheDir/update/，返回文件 */
-    suspend fun download(url: String, onProgress: (Int, Long) -> Unit): Result<File> =
+    /** 依次尝试主地址与镜像，任一成功即返回；失败会把每个地址的错误信息拼起来 */
+    suspend fun download(urls: List<String>, onProgress: (Int, Long) -> Unit): Result<File> =
         withContext(Dispatchers.IO) {
-            runCatching {
-                val dir = File(APP_CACHE, "update").apply { mkdirs() }
-                val out = File(dir, "jian-car-update.apk")
-                if (out.exists()) out.delete()
-                val req = Request.Builder().url(url).header("User-Agent", "JianCar").build()
-                client.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
-                    val total = resp.body?.contentLength() ?: -1L
-                    resp.body?.byteStream()?.use { input ->
-                        out.outputStream().use { os ->
-                            val buf = ByteArray(64 * 1024)
-                            var read: Int
-                            var done = 0L
-                            var lastTick = 0L
-                            while (input.read(buf).also { read = it } > 0) {
-                                os.write(buf, 0, read)
-                                done += read
-                                val now = System.currentTimeMillis()
-                                if (now - lastTick > 150) {
-                                    lastTick = now
-                                    val pct = if (total > 0) ((done * 100) / total).toInt() else -1
-                                    onProgress(pct, done)
+            val dir = File(APP_CACHE, "update").apply { mkdirs() }
+            val out = File(dir, "jian-car-update.apk")
+            var last: Throwable? = null
+            for (url in urls.distinct().filter { it.isNotBlank() }) {
+                val r = runCatching {
+                    if (out.exists()) out.delete()
+                    val req = Request.Builder()
+                        .url(url)
+                        .header("User-Agent", "Mozilla/5.0 JianCar")
+                        .header("Accept", "*/*")
+                        .build()
+                    client.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                        val total = resp.body?.contentLength() ?: -1L
+                        resp.body?.byteStream()?.use { input ->
+                            out.outputStream().use { os ->
+                                val buf = ByteArray(64 * 1024)
+                                var read: Int
+                                var done = 0L
+                                var lastTick = 0L
+                                while (input.read(buf).also { read = it } > 0) {
+                                    os.write(buf, 0, read)
+                                    done += read
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastTick > 150) {
+                                        lastTick = now
+                                        val pct = if (total > 0) ((done * 100) / total).toInt() else -1
+                                        onProgress(pct, done)
+                                    }
                                 }
                             }
                         }
                     }
+                    if (out.length() < 1024 * 512) error("文件不完整 ${out.length()}B")
+                    onProgress(100, out.length())
+                    out
                 }
-                onProgress(100, out.length())
-                out
+                if (r.isSuccess) return@withContext r
+                last = r.exceptionOrNull()
             }
+            Result.failure(last ?: IllegalStateException("下载失败"))
         }
 
     /** 拉起系统安装器；没有"安装未知应用"权限时先跳去授权 */

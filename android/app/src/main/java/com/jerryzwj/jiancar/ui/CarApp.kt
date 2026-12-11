@@ -541,7 +541,7 @@ private fun SettingsPane() {
                                 }
                                 info != null -> {
                                     updStatus = "下载中…"
-                                    com.jerryzwj.jiancar.Update.download(info.apk) { pct, done ->
+                                    com.jerryzwj.jiancar.Update.download(listOf(info.apk) + info.mirrors) { pct, done ->
                                         updStatus = if (pct >= 0) "下载中 $pct%（${done / 1048576}MB）"
                                         else "下载中 ${done / 1048576}MB"
                                     }.onSuccess {
