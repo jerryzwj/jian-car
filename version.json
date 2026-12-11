@@ -1,8 +1,8 @@
 {
   "versionCode": 5,
-  "versionName": "1.0.4-test",
-  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.3.apk",
-  "size": 9281865,
-  "sha256": "7c7a4d9e9e28f919011b44c84af1a61b49b5ad6a817b3cdd80fefc34d63b1a05",
-  "notes": "下载安装链路测试"
+  "versionName": "1.0.4",
+  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.4.apk",
+  "size": 9282105,
+  "sha256": "7aef943b7b97f914237c1975a2aec4424525d6fdc25a0adc7edac8c30686817d",
+  "notes": "检查更新改走 GitHub 内容 API，发版即生效"
 }

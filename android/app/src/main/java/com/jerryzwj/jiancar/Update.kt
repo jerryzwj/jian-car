@@ -34,7 +34,14 @@ object Update {
      * 主源 jsDelivr（GitHub 镜像，国内可直连），次源 GitHub raw，最后个人站点。
      * 车机走移动网络时裸 GitHub 常被墙，所以默认优先 jsDelivr。
      */
+    /**
+     * 第一源走 GitHub 内容 API：它是动态接口、没有 CDN 缓存，发版后立刻能读到新版本号；
+     * jsDelivr 有 12 小时边缘缓存（连 ?t= 都不绕），只能当兜底。
+     */
+    private const val API_SOURCE = "https://api.github.com/repos/jerryzwj/jian-car/contents/version.json?ref=main"
+
     private val SOURCES = listOf(
+        API_SOURCE,
         "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/version.json",
         "https://raw.githubusercontent.com/jerryzwj/jian-car/main/version.json",
         "https://winjun.page.gd/jian-car/version.json",
@@ -79,7 +86,13 @@ object Update {
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) error("HTTP ${resp.code}")
                     val body = resp.body?.string().orEmpty()
-                    val o = JSONObject(body)
+                    // 内容 API 返回 {"content":"<base64>","encoding":"base64"}，需要解码后再解析
+                    val json = if (body.contains("\"content\"")) {
+                        val b64 = JSONObject(body).optString("content").replace("\n", "")
+                        if (b64.isEmpty()) error("空内容")
+                        String(android.util.Base64.decode(b64, android.util.Base64.DEFAULT), Charsets.UTF_8)
+                    } else body
+                    val o = JSONObject(json)
                     Info(
                         versionCode = o.optInt("versionCode"),
                         versionName = o.optString("versionName"),
