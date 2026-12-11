@@ -7,6 +7,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionResult
@@ -21,12 +22,29 @@ import androidx.media3.session.SessionResult
  */
 class PlayerService : MediaSessionService() {
 
+    companion object {
+        /** 与 JianCarApp 里预建的渠道保持一致 */
+        const val CHANNEL_ID = "jian_car_media"
+        const val NOTIFICATION_ID = 1001
+    }
+
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+
+        // 媒体通知：显式渠道 + 单色 smallIcon。默认渠道是 LOW 且用彩色启动图当小图标，
+        // 车机状态栏既不显示图标，也会因为不是 MediaStyle 而不给媒体卡片。
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider(
+                this,
+                { NOTIFICATION_ID },
+                CHANNEL_ID,
+                R.string.notif_channel_name
+            ).apply { setSmallIcon(R.drawable.ic_stat_music) }
+        )
 
         val exo = ExoPlayer.Builder(this)
             .setAudioAttributes(

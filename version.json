@@ -1,13 +1,13 @@
 {
-  "versionCode": 6,
-  "versionName": "1.0.5",
-  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.5.apk",
+  "versionCode": 7,
+  "versionName": "1.0.6",
+  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.6.apk",
   "mirrors": [
-    "https://fastly.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.5.apk",
-    "https://cdn.statically.io/gh/jerryzwj/jian-car/main/apk/jian-car-1.0.5.apk",
-    "https://github.com/jerryzwj/jian-car/raw/main/apk/jian-car-1.0.5.apk"
+    "https://fastly.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.6.apk",
+    "https://cdn.statically.io/gh/jerryzwj/jian-car/main/apk/jian-car-1.0.6.apk",
+    "https://github.com/jerryzwj/jian-car/raw/main/apk/jian-car-1.0.6.apk"
   ],
-  "size": 9283289,
-  "sha256": "ec745933feba39a494e5226d00b363d31ec0f34a290d49f47f8fb8929e7eef49",
-  "notes": "检查更新改走 GitHub 内容 API，发版立即生效；下载支持多镜像回退"
+  "size": 9284941,
+  "sha256": "648d7caf60c8725fc02b58d7f359fda9a59a5e3cfa7d33992a07111f1baf3f99",
+  "notes": "状态栏播放通知修复：独立通知渠道改用 DEFAULT 重要级、单色小图标、真实 MediaStyle"
 }
