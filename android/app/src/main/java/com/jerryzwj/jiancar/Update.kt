@@ -69,7 +69,13 @@ object Update {
         var lastError: Throwable? = null
         for (url in SOURCES) {
             val r = runCatching {
-                val req = Request.Builder().url(url).header("User-Agent", "JianCar").build()
+                // 带时间戳绕过 jsDelivr / 运营商缓存，否则发版后会读到旧版本号
+                val bust = if (url.contains("?")) "&t=" else "?t="
+                val req = Request.Builder()
+                    .url(url + bust + System.currentTimeMillis())
+                    .header("User-Agent", "JianCar")
+                    .header("Cache-Control", "no-cache")
+                    .build()
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) error("HTTP ${resp.code}")
                     val body = resp.body?.string().orEmpty()
