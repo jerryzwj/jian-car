@@ -1,0 +1,149 @@
+package com.jerryzwj.jiancar
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * 内置更新：读 version.json，比对 versionCode，下载 APK 并拉起系统安装器。
+ *
+ * version.json 放在 GitHub 仓库根目录，示例：
+ * { "versionCode": 3, "versionName": "1.0.2",
+ *   "apk": "https://github.com/…/releases/download/v1.0.2/…apk",
+ *   "size": 9261085, "notes": "…" }
+ *
+ * 车机上第三方 App 不能静默安装，所以下载完只能拉起系统安装器，需要用户点两下；
+ * 首次会要求"允许安装未知应用"，这一步绕不过去。
+ */
+object Update {
+
+    /** 主源 GitHub raw，备用个人站点镜像 */
+    private val SOURCES = listOf(
+        "https://raw.githubusercontent.com/jerryzwj/jian-car/main/version.json",
+        "https://winjun.page.gd/jian-car/version.json",
+    )
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    data class Info(
+        val versionCode: Int,
+        val versionName: String,
+        val apk: String,
+        val size: Long,
+        val notes: String,
+    )
+
+    /** 静默检查到的新版本，用于导航栏小红点 */
+    private val _pending = MutableStateFlow<Info?>(null)
+    val pending: StateFlow<Info?> = _pending.asStateFlow()
+
+    /** 启动时静默检查一次，只在发现新版时留下状态，不打扰用户 */
+    suspend fun silentCheck(currentCode: Int) {
+        check().onSuccess { info ->
+            if (info.versionCode > currentCode) _pending.value = info
+        }
+    }
+
+    /** 成功则返回远端版本信息（可能不比当前新，由调用方判断） */
+    suspend fun check(): Result<Info> = withContext(Dispatchers.IO) {
+        var lastError: Throwable? = null
+        for (url in SOURCES) {
+            val r = runCatching {
+                val req = Request.Builder().url(url).header("User-Agent", "JianCar").build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    val body = resp.body?.string().orEmpty()
+                    val o = JSONObject(body)
+                    Info(
+                        versionCode = o.optInt("versionCode"),
+                        versionName = o.optString("versionName"),
+                        apk = o.optString("apk"),
+                        size = o.optLong("size"),
+                        notes = o.optString("notes"),
+                    )
+                }
+            }
+            if (r.isSuccess) return@withContext r
+            lastError = r.exceptionOrNull()
+        }
+        Result.failure(lastError ?: IllegalStateException("检查更新失败"))
+    }
+
+    /** 下载到 cacheDir/update/，返回文件 */
+    suspend fun download(url: String, onProgress: (Int, Long) -> Unit): Result<File> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val dir = File(APP_CACHE, "update").apply { mkdirs() }
+                val out = File(dir, "jian-car-update.apk")
+                if (out.exists()) out.delete()
+                val req = Request.Builder().url(url).header("User-Agent", "JianCar").build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    val total = resp.body?.contentLength() ?: -1L
+                    resp.body?.byteStream()?.use { input ->
+                        out.outputStream().use { os ->
+                            val buf = ByteArray(64 * 1024)
+                            var read: Int
+                            var done = 0L
+                            var lastTick = 0L
+                            while (input.read(buf).also { read = it } > 0) {
+                                os.write(buf, 0, read)
+                                done += read
+                                val now = System.currentTimeMillis()
+                                if (now - lastTick > 150) {
+                                    lastTick = now
+                                    val pct = if (total > 0) ((done * 100) / total).toInt() else -1
+                                    onProgress(pct, done)
+                                }
+                            }
+                        }
+                    }
+                }
+                onProgress(100, out.length())
+                out
+            }
+        }
+
+    /** 拉起系统安装器；没有"安装未知应用"权限时先跳去授权 */
+    fun install(context: Context, file: File): Result<Unit> = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            error("已跳转到「安装未知应用」授权，允许后回来再点安装")
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    /** App 启动时塞进来的 cache 目录（Android 12 起不能跨进程硬编码路径） */
+    lateinit var APP_CACHE: File
+        private set
+
+    fun init(cacheDir: File) {
+        APP_CACHE = cacheDir
+    }
+}

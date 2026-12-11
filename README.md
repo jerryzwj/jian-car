@@ -1,0 +1,134 @@
+# 简·车乐（海豹车机版）
+
+为比亚迪海豹 12.8 寸中控（1920×1080 横屏 / Android 12）做的横屏车载音乐播放器。音源走 `music.op.wiki` 聚合接口，**支持方向盘切歌**。
+
+- 包名：`com.jerryzwj.jiancar`
+- 版本：1.0.1（release，8.84 MB）
+- 源码：`D:\code\jian-car\android`
+- 成品：`D:\code\已编译\jian-car\android\简·车乐-1.0.1.apk`
+
+## 界面
+
+深色（默认）
+
+![播放中](shots/playing.png)
+
+浅色
+
+![浅色主题](shots/light.png)
+
+全屏歌词（当前行高亮、点击任意行跳转）
+
+![歌词](shots/lyrics.png)
+
+## 功能
+
+- 三栏布局：左侧导航（推荐 / 搜索 / 收藏 / 设置）、中间列表、右侧常驻播放卡。整屏信息密度按 1920×1080 手点触控设计，列表行高 96dp，主按钮 68dp。
+- 推荐页：`/api/v1/recommendations?platform=applemusic`，一次 10 条，带封面。
+- 搜索：多平台（Apple Music / 网易云 / B 站 / QQ 音乐 / YouTube Music）选源搜索，结果去重。
+- 播放：ExoPlayer + Media3 `MediaSessionService`，后台播放、通知栏控制、断电续播（保存队列 + 进度）。
+- 歌词：优先复用当前播放任务的 `/playbacks/{id}/lyrics`，失败再走 `/api/v1/lyrics`，再兜底 lrc.cx；支持逐行时间轴、自动滚动、点击跳转。
+- 收藏 / 设置（音质 normal / hires、主题切换）本地持久化。
+- 图标全部 Canvas 自绘，不依赖 emoji 字体，车机大屏上颜色、描边可控。
+- 仪表歌词：把当前歌词行写进媒体标题，仪表/通知栏显示歌曲信息的位置即变成歌词位（默认开启，设置页可关）。
+
+## 仪表歌词（标题替换方案）
+
+第三方 App 拿不到仪表写权限，但仪表、通知栏、车机媒体卡片、桌面音乐卡读的都是 MediaSession 的 `title`。所以这里把 `title` 直接写成当前歌词行，`artist` 写成「歌名 · 歌手」，封面、时长、进度都不动。
+
+实现要点：
+
+- 只在一行歌词切换时写一次（`replaceMediaItem` 换 metadata，不重新 prepare、不中断播放），不按 250ms 高频刷，避免车机端节流和闪烁。
+- 优先用同进程的 ExoPlayer 直连，没有则退回 MediaController。
+- 无歌词时自动回落到歌名；关掉开关立刻恢复歌名。
+
+实测（模拟器，`dumpsys media_session`）：
+
+```
+[16] description=谁 (Live), 廖俊涛
+[24] description=并没要求有谁能体会, 谁 (Live) · 廖俊涛
+[32] description=反而让我流泪, 谁 (Live) · 廖俊涛
+```
+
+标题随播放逐行滚动，系统侧读到的就是歌词。实际是否出现在仪表上，取决于 DiLink 固件会不会镜像当前媒体信息；不显示的车型，这套 metadata 至少能让通知栏和下拉媒体卡片显示歌词。
+
+## 方向盘切歌怎么生效
+
+车机的方控本质是往当前 MediaSession 发媒体键，所以三路兜底，任一命中即可：
+
+1. `MainActivity.onKeyDown` —— App 在前台时直接吃 `KEYCODE_MEDIA_NEXT/PREVIOUS/PLAY_PAUSE`。
+2. `MediaSession.Callback.onMediaButtonEvent` —— 拿到原始媒体键 Intent，App 不在前台时也能响应。
+3. `MediaSession.Callback.onPlayerCommandRequest` —— 车机媒体面板 / 通知走 `COMMAND_SEEK_TO_NEXT` 这类命令时兜底。
+
+`Playback.next/prev/toggle` 内有 350ms / 300ms 防抖，避免同一次按键被两条路径各处理一次导致跳两首。
+
+实测（Android 14 模拟器，同套 MediaSession 链路）：
+
+- 前台按 NEXT → 切到下一首。
+- 退到桌面再按 NEXT → 仍然切歌，`dumpsys media_session` 里 metadata 同步变化。
+- 后台按 PLAY_PAUSE → `state=PAUSED(2)`。
+
+海豹实车方向盘左侧的上一首/下一首/播放暂停，映射的正是这三个媒体键，装好即用，无需额外权限。
+
+## 音源接口
+
+| 用途 | 端点 |
+| --- | --- |
+| 搜索 | `GET /api/v1/search?platform=&q=&limit=` |
+| 建播放任务 | `POST /api/v1/playbacks`（platform / query / selected_id / quality / include_cover） |
+| 查任务 | `GET /api/v1/playbacks/{id}` → status / audio_url / format / duration |
+| 歌词 | `GET /api/v1/playbacks/{id}/lyrics`、`GET /api/v1/lyrics` |
+| 推荐 | `GET /api/v1/recommendations?platform=applemusic` |
+
+必须遵守的几条：
+
+- `audio_url` 带 `rev`，重新生成会变，**不能持久化**，旧 rev 请求返回 409。
+- 任务不是永久凭证，404 就用 platform + id + query + quality 重建。
+- 音频是单段 Range 增长的流，随机 seek 由 ExoPlayer 按 Range 补齐，进度条拖动做了 1 次 seek 收敛。
+- `format` 字段可能与真实 `Content-Type` 不一致（Apple Music 无损常见 `audio/flac`），不要靠它判断解码方式。
+- completed 的音频在媒体域 `music.zr.wiki`，必须用响应里的完整 URL，不自行换域名。
+
+## 装到车上
+
+1. 把 `简·车乐-1.0.0.apk` 拷到 U 盘，插到海豹中控的 USB 口。
+2. 中控 → 文件管理 → 找到 APK → 安装；首次会提示"允许安装未知来源应用"，允许即可。
+3. 打开「简·车乐」，首次启动给通知权限（否则通知栏控制不显示），之后进推荐页点歌即可。
+4. 方向盘：左侧 ◀◀ / ▶▶ 切歌，中间键播放暂停。车机媒体卡片（下拉控制中心）里同样能控制。
+
+卸载/升级直接覆盖安装，队列、收藏、主题都会保留。
+
+## 构建
+
+```powershell
+$gradle="C:\Users\Administrator\.gradle\wrapper\dists\gradle-8.2.1-all\d8pvvlun5bx6sdtwqhf8y9z4b\gradle-8.2.1\bin\gradle.bat"
+& $gradle -p "D:\code\jian-car\android" assembleRelease
+```
+
+产物：`app\build\outputs\apk\release\app-release.apk`。环境为 JDK 17 + SDK `D:\Android\Sdk`，依赖版本对齐手机版：Compose BOM 2024.02.00、Kotlin 1.9.22、AGP 8.2.1、Media3 1.4.1、OkHttp 4.12.0、Coil 2.5.0。
+
+## 目录
+
+```
+app/src/main/java/com/jerryzwj/jiancar/
+├── Models.kt       数据模型（Track / 搜索项）
+├── OpApi.kt        op.wiki 接口封装（搜索 / 任务 / 歌词 / 推荐）
+├── Store.kt        本地存储（队列、收藏、音质、主题、任务缓存）
+├── Lyrics.kt       LRC 解析 + lrc.cx 兜底
+├── Playback.kt     播放状态中心：队列、任务轮询、预取、歌词
+├── PlayerService.kt MediaSessionService + 方控三路兜底
+├── MainActivity.kt  入口、控制器绑定、前台按键
+├── BootReceiver.kt  开机自启占位
+└── ui/
+    ├── Theme.kt     配色、深色渐变背景
+    ├── Icons.kt     自绘图标（播放/暂停/上一首/下一首/心/词/播放指示）
+    ├── CarApp.kt    三栏框架 + 推荐/搜索/收藏/设置
+    └── NowPlaying.kt 播放卡 + 全屏歌词
+```
+
+## 已知限制
+
+- 仪表歌词是「标题替换」的变通做法，不是真正的仪表写入；仪表是否渲染取决于 DiLink 固件。
+- 通知栏只显示播放/暂停（单 MediaItem 队列），下一首/上一首用方控或界面按钮。
+- 响度归一化（`/playbacks/{id}/loudness` 的 gain）尚未接入，不同平台曲目音量会有差异。
+- 未做离线缓存与下载，断网后只能放已缓存在内存里的当前曲目。
+- 歌词为逐行时间轴，未做逐字（TTML）。
