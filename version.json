@@ -1,8 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.3",
+  "versionCode": 5,
+  "versionName": "1.0.4-test",
   "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.3.apk",
   "size": 9281865,
   "sha256": "7c7a4d9e9e28f919011b44c84af1a61b49b5ad6a817b3cdd80fefc34d63b1a05",
-  "notes": "更新检查加缓存绕过，发版后车机立刻能查到新版本"
+  "notes": "下载安装链路测试"
 }
