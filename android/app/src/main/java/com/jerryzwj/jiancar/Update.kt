@@ -30,8 +30,12 @@ import java.util.concurrent.TimeUnit
  */
 object Update {
 
-    /** 主源 GitHub raw，备用个人站点镜像 */
+    /**
+     * 主源 jsDelivr（GitHub 镜像，国内可直连），次源 GitHub raw，最后个人站点。
+     * 车机走移动网络时裸 GitHub 常被墙，所以默认优先 jsDelivr。
+     */
     private val SOURCES = listOf(
+        "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/version.json",
         "https://raw.githubusercontent.com/jerryzwj/jian-car/main/version.json",
         "https://winjun.page.gd/jian-car/version.json",
     )
