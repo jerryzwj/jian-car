@@ -3,9 +3,11 @@
 为比亚迪海豹 12.8 寸中控（1920×1080 横屏 / Android 12）做的横屏车载音乐播放器。音源走 `music.op.wiki` 聚合接口，**支持方向盘切歌**。
 
 - 包名：`com.jerryzwj.jiancar`
-- 版本：1.0.1（release，8.84 MB）
+- 版本：1.0.5（release，8.85 MB）
 - 源码：`D:\code\jian-car\android`
-- 成品：`D:\code\已编译\jian-car\android\简·车乐-1.0.1.apk`
+- 成品：`D:\code\已编译\jian-car\android\简·车乐-1.0.5.apk`
+- 仓库：https://github.com/jerryzwj/jian-car
+- 下载：https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.5.apk
 
 ## 界面
 
@@ -25,12 +27,42 @@
 
 - 三栏布局：左侧导航（推荐 / 搜索 / 收藏 / 设置）、中间列表、右侧常驻播放卡。整屏信息密度按 1920×1080 手点触控设计，列表行高 96dp，主按钮 68dp。
 - 推荐页：`/api/v1/recommendations?platform=applemusic`，一次 10 条，带封面。
-- 搜索：多平台（Apple Music / 网易云 / B 站 / QQ 音乐 / YouTube Music）选源搜索，结果去重。
+- 搜索：多平台聚合（当前源 + Apple Music / 网易云 / QQ 音乐 / B 站并发），去重后合并；单平台接口硬上限 20 条且不支持分页，所以列表本地分批每页 12 首，底部「加载更多（还有 N 首）」。实测搜 `love` 聚合出 61 首。
 - 播放：ExoPlayer + Media3 `MediaSessionService`，后台播放、通知栏控制、断电续播（保存队列 + 进度）。
 - 歌词：优先复用当前播放任务的 `/playbacks/{id}/lyrics`，失败再走 `/api/v1/lyrics`，再兜底 lrc.cx；支持逐行时间轴、自动滚动、点击跳转。
 - 收藏 / 设置（音质 normal / hires、主题切换）本地持久化。
 - 图标全部 Canvas 自绘，不依赖 emoji 字体，车机大屏上颜色、描边可控。
 - 仪表歌词：把当前歌词行写进媒体标题，仪表/通知栏显示歌曲信息的位置即变成歌词位（默认开启，设置页可关）。
+- 内置更新：设置页「检查更新 → 下载更新 → 安装」，启动 3 秒后静默检查，有新版在侧栏「设置」旁亮绿点。
+
+## 内置更新怎么发版
+
+App 启动或点「检查更新」时读仓库根的 `version.json`：
+
+```json
+{
+  "versionCode": 6,
+  "versionName": "1.0.5",
+  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.5.apk",
+  "mirrors": ["https://fastly.jsdelivr.net/...", "https://cdn.statically.io/..."],
+  "size": 9283289,
+  "sha256": "ec74…",
+  "notes": "更新说明"
+}
+```
+
+发一版的流程：
+
+1. 改 `android/app/build.gradle.kts` 的 `versionCode` / `versionName`，编译。
+2. APK 复制到仓库 `apk/jian-car-<版本>.apk`。
+3. 改 `version.json`（versionCode 必须严格大于上一版），把 APK 的 size / sha256 填准，`mirrors` 可留空。
+4. `git push` 到 `jerryzwj/jian-car` 的 `main`。
+
+检查更新走的是 **GitHub 内容 API**（`api.github.com/repos/.../contents/version.json`），它是动态接口、没有 CDN 缓存，推上去立刻生效；jsDelivr 有 12 小时边缘缓存（连 `?t=` 都绕不过），只作为兜底源。下载侧 `apk` + `mirrors` 依次回退，任一成功即停。
+
+车机侧限制：第三方 App 拿不到静默安装权限，下载完只能拉起系统安装器，首次要点「允许安装未知应用」，之后每版点两下确认即可。
+
+实测（Android 14 模拟器，1.0.4 → 1.0.5）：点「检查更新」→「发现新版本 v1.0.5」→「下载更新」→「下载完成」→「安装」→ 系统安装器弹「是否更新此应用」→ 装完版本号变 1.0.5。
 
 ## 仪表歌词（标题替换方案）
 
@@ -90,7 +122,7 @@
 
 ## 装到车上
 
-1. 把 `简·车乐-1.0.0.apk` 拷到 U 盘，插到海豹中控的 USB 口。
+1. 把 `简·车乐-1.0.5.apk` 拷到 U 盘（或直接在车机上用 App 内置更新），插到海豹中控的 USB 口。
 2. 中控 → 文件管理 → 找到 APK → 安装；首次会提示"允许安装未知来源应用"，允许即可。
 3. 打开「简·车乐」，首次启动给通知权限（否则通知栏控制不显示），之后进推荐页点歌即可。
 4. 方向盘：左侧 ◀◀ / ▶▶ 切歌，中间键播放暂停。车机媒体卡片（下拉控制中心）里同样能控制。
@@ -114,7 +146,8 @@ app/src/main/java/com/jerryzwj/jiancar/
 ├── OpApi.kt        op.wiki 接口封装（搜索 / 任务 / 歌词 / 推荐）
 ├── Store.kt        本地存储（队列、收藏、音质、主题、任务缓存）
 ├── Lyrics.kt       LRC 解析 + lrc.cx 兜底
-├── Playback.kt     播放状态中心：队列、任务轮询、预取、歌词
+├── Playback.kt     播放状态中心：队列、任务轮询、预取、歌词、仪表歌词推送
+├── Update.kt       内置更新：内容 API 检查 / 多镜像下载 / 拉起安装器
 ├── PlayerService.kt MediaSessionService + 方控三路兜底
 ├── MainActivity.kt  入口、控制器绑定、前台按键
 ├── BootReceiver.kt  开机自启占位

@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.0.6-test",
+  "versionCode": 6,
+  "versionName": "1.0.5",
   "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.5.apk",
   "mirrors": [
     "https://fastly.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.5.apk",
@@ -9,5 +9,5 @@
   ],
   "size": 9283289,
   "sha256": "ec745933feba39a494e5226d00b363d31ec0f34a290d49f47f8fb8929e7eef49",
-  "notes": "下载链路测试"
+  "notes": "检查更新改走 GitHub 内容 API，发版立即生效；下载支持多镜像回退"
 }
