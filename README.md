@@ -3,11 +3,11 @@
 为比亚迪海豹 12.8 寸中控（1920×1080 横屏 / Android 12）做的横屏车载音乐播放器。音源走 `music.op.wiki` 聚合接口，**支持方向盘切歌**。
 
 - 包名：`com.jerryzwj.jiancar`
-- 版本：1.0.5（release，8.85 MB）
+- 版本：1.0.6（release，8.86 MB）
 - 源码：`D:\code\jian-car\android`
-- 成品：`D:\code\已编译\jian-car\android\简·车乐-1.0.5.apk`
+- 成品：`D:\code\已编译\jian-car\android\简·车乐-1.0.6.apk`
 - 仓库：https://github.com/jerryzwj/jian-car
-- 下载：https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.5.apk
+- 下载：https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.6.apk
 
 ## 界面
 
@@ -34,6 +34,28 @@
 - 图标全部 Canvas 自绘，不依赖 emoji 字体，车机大屏上颜色、描边可控。
 - 仪表歌词：把当前歌词行写进媒体标题，仪表/通知栏显示歌曲信息的位置即变成歌词位（默认开启，设置页可关）。
 - 内置更新：设置页「检查更新 → 下载更新 → 安装」，启动 3 秒后静默检查，有新版在侧栏「设置」旁亮绿点。
+
+## 状态栏 / 通知栏播放控制
+
+媒体通知不是随手丢一个 `Notification` 就行，车机状态栏（DiLink）只认三件事同时满足的通知：**IMPORTANCE_DEFAULT 及以上的渠道 + 单色剪影 smallIcon + 真正的 MediaStyle**。media3 的默认实现三条都不占：渠道是 `IMPORTANCE_LOW`（只进通知抽屉，不占状态栏图标位），小图标用彩色启动图（车机渲染成空白），而且缺 `androidx.media` 时 `MediaStyle` 退化成普通样式。
+
+所以这里做了三处修正：
+
+1. `JianCarApp.onCreate` 里先自建渠道 `jian_car_media`，importance = DEFAULT、无声、无角标；系统渠道 importance 不可升级，若检测到旧渠道是 LOW 或带声音，先删再建。
+2. `PlayerService` 用 `DefaultMediaNotificationProvider(this, {1001}, CHANNEL_ID, R.string.notif_channel_name).setSmallIcon(R.drawable.ic_stat_music)`，smallIcon 换成纯白音符剪影。
+3. 依赖里加 `androidx.media:media:1.7.0`，media3 据此生成真正的 `MediaStyle` 通知，带 session token，系统才能把它识别成「媒体通知」而不是普通通知。
+
+实测（Android 14 模拟器，`dumpsys notification`）：
+
+```
+NotificationRecord(pkg=com.jerryzwj.jiancar id=1001 importance=3
+  channel=jian_car_media category=transport groupKey=media3_group_key actions=2 vis=PUBLIC)
+isForeground=true foregroundId=1001 foregroundNoti=Notification(actions=2)
+```
+
+渠道 `mImportance=3`，通知常驻且带「上一首 / 暂停」两个动作，方控 NEXT 切歌后 metadata 与通知同步更新。
+
+装到车机上如果仍然不显示，先看两处：中控「设置 - 应用 - 简·车乐 - 通知」是否被关掉；以及 DiLink 状态栏是否只在自带播放器前台时才显示媒体区（部分固件是这样，此时下拉通知抽屉里的媒体卡片仍然可用）。
 
 ## 内置更新怎么发版
 
@@ -122,7 +144,7 @@ App 启动或点「检查更新」时读仓库根的 `version.json`：
 
 ## 装到车上
 
-1. 把 `简·车乐-1.0.5.apk` 拷到 U 盘（或直接在车机上用 App 内置更新），插到海豹中控的 USB 口。
+1. 把 `简·车乐-1.0.6.apk` 拷到 U 盘（或直接在车机上用 App 内置更新），插到海豹中控的 USB 口。
 2. 中控 → 文件管理 → 找到 APK → 安装；首次会提示"允许安装未知来源应用"，允许即可。
 3. 打开「简·车乐」，首次启动给通知权限（否则通知栏控制不显示），之后进推荐页点歌即可。
 4. 方向盘：左侧 ◀◀ / ▶▶ 切歌，中间键播放暂停。车机媒体卡片（下拉控制中心）里同样能控制。
@@ -161,7 +183,7 @@ app/src/main/java/com/jerryzwj/jiancar/
 ## 已知限制
 
 - 仪表歌词是「标题替换」的变通做法，不是真正的仪表写入；仪表是否渲染取决于 DiLink 固件。
-- 通知栏只显示播放/暂停（单 MediaItem 队列），下一首/上一首用方控或界面按钮。
+- 状态栏媒体卡片由系统渲染，能控制播放/暂停/上一首/下一首，样式跟随车机固件；部分 DiLink 固件只在自带播放器前台时才在状态栏显示媒体区。
 - 响度归一化（`/playbacks/{id}/loudness` 的 gain）尚未接入，不同平台曲目音量会有差异。
 - 未做离线缓存与下载，断网后只能放已缓存在内存里的当前曲目。
 - 歌词为逐行时间轴，未做逐字（TTML）。
