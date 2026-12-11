@@ -1,8 +1,8 @@
 {
-  "versionCode": 3,
-  "versionName": "1.0.2",
-  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.2.apk",
   "size": 9281765,
-  "sha256": "e3ad762f8caabfe9ec63884a0fcff77f72a24c37115e8cc80c759a048903c3a2",
-  "notes": "多平台聚合搜索 + 加载更多、仪表歌词、方控切歌、内置更新"
+  "notes": "下载链路测试",
+  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.2.apk",
+  "versionName": "1.0.3-test",
+  "versionCode": 4,
+  "sha256": "e3ad762f8caabfe9ec63884a0fcff77f72a24c37115e8cc80c759a048903c3a2"
 }
