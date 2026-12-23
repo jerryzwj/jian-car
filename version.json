@@ -1,13 +1,13 @@
 {
-  "versionCode": 8,
-  "versionName": "1.0.7",
-  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.7.apk",
+  "versionCode": 9,
+  "versionName": "1.0.8",
+  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.8.apk",
   "mirrors": [
-    "https://fastly.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.7.apk",
-    "https://cdn.statically.io/gh/jerryzwj/jian-car/main/apk/jian-car-1.0.7.apk",
-    "https://github.com/jerryzwj/jian-car/raw/main/apk/jian-car-1.0.7.apk"
+    "https://fastly.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.8.apk",
+    "https://cdn.statically.io/gh/jerryzwj/jian-car/main/apk/jian-car-1.0.8.apk",
+    "https://github.com/jerryzwj/jian-car/raw/main/apk/jian-car-1.0.8.apk"
   ],
-  "size": 9308001,
-  "sha256": "d7e2b3a22484c94e17a6922d3f542ad748b89c1bcfcad4d4a693ae52173c64c2",
-  "notes": "推荐页新增精选歌单/专辑卡片，可整张播放；列表改为下滑自动加载，队列播完还会接着续播"
+  "size": 9310077,
+  "sha256": "02ee047b478810cff30e85902a07574525ff2feb6a8a4adb27de02bee8f8db8d",
+  "notes": "点封面就地显示歌词（再点回封面）；搜索词自动保存并在重启后恢复；播放卡按屏幕高度自适应，21:9 等低高度车机屏不再溢出"
 }
