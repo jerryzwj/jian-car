@@ -1,13 +1,13 @@
 {
-  "versionCode": 7,
-  "versionName": "1.0.6",
-  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.6.apk",
+  "versionCode": 8,
+  "versionName": "1.0.7",
+  "apk": "https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.7.apk",
   "mirrors": [
-    "https://fastly.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.6.apk",
-    "https://cdn.statically.io/gh/jerryzwj/jian-car/main/apk/jian-car-1.0.6.apk",
-    "https://github.com/jerryzwj/jian-car/raw/main/apk/jian-car-1.0.6.apk"
+    "https://fastly.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.7.apk",
+    "https://cdn.statically.io/gh/jerryzwj/jian-car/main/apk/jian-car-1.0.7.apk",
+    "https://github.com/jerryzwj/jian-car/raw/main/apk/jian-car-1.0.7.apk"
   ],
-  "size": 9284941,
-  "sha256": "648d7caf60c8725fc02b58d7f359fda9a59a5e3cfa7d33992a07111f1baf3f99",
-  "notes": "状态栏播放通知修复：独立通知渠道改用 DEFAULT 重要级、单色小图标、真实 MediaStyle"
+  "size": 9308001,
+  "sha256": "d7e2b3a22484c94e17a6922d3f542ad748b89c1bcfcad4d4a693ae52173c64c2",
+  "notes": "推荐页新增精选歌单/专辑卡片，可整张播放；列表改为下滑自动加载，队列播完还会接着续播"
 }
