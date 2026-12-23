@@ -3,13 +3,21 @@
 为比亚迪海豹 12.8 寸中控（1920×1080 横屏 / Android 12）做的横屏车载音乐播放器。音源走 `music.op.wiki` 聚合接口，**支持方向盘切歌**。
 
 - 包名：`com.jerryzwj.jiancar`
-- 版本：1.0.6（release，8.86 MB）
+- 版本：1.0.7（release，8.88 MB）
 - 源码：`D:\code\jian-car\android`
-- 成品：`D:\code\已编译\jian-car\android\简·车乐-1.0.6.apk`
+- 成品：`D:\code\已编译\jian-car\android\简·车乐-1.0.7.apk`
 - 仓库：https://github.com/jerryzwj/jian-car
-- 下载：https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.6.apk
+- 下载：https://cdn.jsdelivr.net/gh/jerryzwj/jian-car@main/apk/jian-car-1.0.7.apk
 
 ## 界面
+
+推荐页（顶部精选歌单横滑，下面无限推荐流）
+
+![推荐页](shots/home.png)
+
+点开歌单（解析公开歌单后整张播放）
+
+![歌单详情](shots/playlist.png)
 
 深色（默认）
 
@@ -26,8 +34,10 @@
 ## 功能
 
 - 三栏布局：左侧导航（推荐 / 搜索 / 收藏 / 设置）、中间列表、右侧常驻播放卡。整屏信息密度按 1920×1080 手点触控设计，列表行高 96dp，主按钮 68dp。
-- 推荐页：`/api/v1/recommendations?platform=applemusic`，一次 10 条，带封面。
-- 搜索：多平台聚合（当前源 + Apple Music / 网易云 / QQ 音乐 / B 站并发），去重后合并；单平台接口硬上限 20 条且不支持分页，所以列表本地分批每页 12 首，底部「加载更多（还有 N 首）」。实测搜 `love` 聚合出 61 首。
+- 推荐页：`/api/v1/recommendations/home` 拿分类标签 + 歌单/专辑卡片，`/api/v1/recommendations` 拿单曲流。列表**滚到底自动加载**，用 `exclude` 累积已见 ID 去重；共享推荐源翻完后自动改用列表最后一首当种子走 `/recommendations/continue`，继续往下接。
+- 歌单：点卡片进详情，`/api/v1/collections/resolve` 解析 Apple Music 歌单/专辑（`netease` 公开歌单同样可用），拿到整份曲目后「整张播放」或单曲点播。
+- 队列续播：一首播完自动下一首，播到队列末尾不再停住，自动以当前歌为种子要 10 首续播候选追加进队列。
+- 搜索：多平台聚合（当前源 + Apple Music / 网易云 / QQ 音乐 / B 站并发），去重后合并；单平台接口硬上限 20 条且不支持分页，所以列表本地分批每页 12 首、**下滑自动加载**（没有按钮）。实测搜 `love` 聚合出 79 首。
 - 播放：ExoPlayer + Media3 `MediaSessionService`，后台播放、通知栏控制、断电续播（保存队列 + 进度）。
 - 歌词：优先复用当前播放任务的 `/playbacks/{id}/lyrics`，失败再走 `/api/v1/lyrics`，再兜底 lrc.cx；支持逐行时间轴、自动滚动、点击跳转。
 - 收藏 / 设置（音质 normal / hires、主题切换）本地持久化。
@@ -142,9 +152,27 @@ App 启动或点「检查更新」时读仓库根的 `version.json`：
 - `format` 字段可能与真实 `Content-Type` 不一致（Apple Music 无损常见 `audio/flac`），不要靠它判断解码方式。
 - completed 的音频在媒体域 `music.zr.wiki`，必须用响应里的完整 URL，不自行换域名。
 
+## 推荐 / 歌单 / 续播三个接口
+
+一套「推荐 → 歌单 → 播完接着唱」的链路，全部走 `music.op.wiki`，都不需要账号：
+
+| 用途 | 接口 | 说明 |
+|---|---|---|
+| 推荐首页 | `GET /api/v1/recommendations/home?platform=applemusic&limit=12` | 返回 `tags` / `playlists` / `tracks`；`playlists` 里的卡片混着专辑（`resource_type=albums`） |
+| 单曲推荐流 | `GET /api/v1/recommendations?limit=30&exclude=id,id` | `exclude` 最多 500 个数字 ID，去重后返回新歌；`refresh=true` 让上游换一批 |
+| 歌单解析 | `GET /api/v1/collections/resolve?platform=applemusic&url=...` | 只返回曲目元数据，不建任务、不存服务端；`netease` 支持公开歌单/专辑 |
+| 队列续播 | `GET /api/v1/recommendations/continue?seed_id=...&exclude=...` | `source` 可能是 `applemusic-related` / `applemusic-personal` / `applemusic-autoplay` |
+
+几个实测要点：
+
+- 推荐是**服务端共享推荐源**，不是个人账号画像，所以池子有限：一路 `exclude` 到底会耗尽，代码里兜底改用「列表最后一首当种子」走 `continue`，池子才继续往下走。
+- 没有账号级私人歌单接口，也没批量下载；歌单只能解析成曲目后逐首走 `search → playbacks` 流程。
+- 推荐接口只支持 `applemusic`，音源切到网易云/QQ 时推荐页仍是 Apple Music 的池子。
+- 这一组接口是 `Cache-Control: no-store`，别指望客户端缓存。
+
 ## 装到车上
 
-1. 把 `简·车乐-1.0.6.apk` 拷到 U 盘（或直接在车机上用 App 内置更新），插到海豹中控的 USB 口。
+1. 把 `简·车乐-1.0.7.apk` 拷到 U 盘（或直接在车机上用 App 内置更新），插到海豹中控的 USB 口。
 2. 中控 → 文件管理 → 找到 APK → 安装；首次会提示"允许安装未知来源应用"，允许即可。
 3. 打开「简·车乐」，首次启动给通知权限（否则通知栏控制不显示），之后进推荐页点歌即可。
 4. 方向盘：左侧 ◀◀ / ▶▶ 切歌，中间键播放暂停。车机媒体卡片（下拉控制中心）里同样能控制。
@@ -187,3 +215,5 @@ app/src/main/java/com/jerryzwj/jiancar/
 - 响度归一化（`/playbacks/{id}/loudness` 的 gain）尚未接入，不同平台曲目音量会有差异。
 - 未做离线缓存与下载，断网后只能放已缓存在内存里的当前曲目。
 - 歌词为逐行时间轴，未做逐字（TTML）。
+- 推荐池只有 Apple Music，且是共享源：翻很多屏后会到底（此时显示「没有更多推荐了」），下次启动会重新从最新推荐开始。
+- 歌单卡片来自 Apple Music 中文区首页，个性化程度取决于服务端配置，不代表个人口味。
